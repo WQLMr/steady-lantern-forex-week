@@ -28,8 +28,9 @@ steady, still lit at the end.
   while the market is closed; flat before the New Year close
   (Dec 31 16:20 New York) and flat again before the final deadline
   (Jan 4 16:20 New York).
-- Fills insurance: tiny $700 EUR-USD round-trips until at least 12
-  window fills (gate is 10).
+- Fills insurance: tiny $700 round-trips, rotating pairs (a venue
+  consistency check can refuse one pair while quotes are thin), until at
+  least 12 window fills (gate is 10).
 - Every race order is tagged `mf1.<commit8>.<n>`. Prices come from
   Kraken's public API (hourly OHLC seed + ticker mid); predicted.gg
   serves no quotes. No third-party packages.

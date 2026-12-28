@@ -221,14 +221,24 @@ class Bot {
     }
     if (this.state.haltedDay === ny.dayKey) return;
 
-    // Fills insurance: small EUR-USD round-trips until the >=10 gate is safe.
+    // Fills insurance: small round-trips until the >=10 gate is safe.
+    // Rotate pairs: a venue triangular-arbitrage consistency check can
+    // refuse one pair for a while (thin Sunday-night quotes), and refused
+    // orders are not fills, so try the next pair instead of hammering.
     if (fills < CFG.fillsGoal) {
-      const eur = PAIRS[0], qty = CFG.insuranceUsd / this.unitUsd(eur, mids[eur.symbol]);
-      for (let i = 0; i < 3 && (await this.countFills().catch(() => fills)) < CFG.fillsGoal; i++) {
-        await this.place(eur, "buy", qty, "fills-insurance").catch((e) => log("insurance buy refused", e.message));
+      let trips = 0;
+      for (const pair of PAIRS) {
+        if (trips >= 3 || (await this.countFills().catch(() => fills)) >= CFG.fillsGoal) break;
+        if (!mids[pair.symbol]) continue;
+        const qty = CFG.insuranceUsd / this.unitUsd(pair, mids[pair.symbol]);
+        const bought = await this.place(pair, "buy", qty, "fills-insurance")
+          .then(() => true).catch((e) => { log("insurance buy refused", pair.symbol, e.message); return false; });
+        if (!bought) continue;
         await sleep(4000);
-        await this.place(eur, "sell", qty, "fills-insurance").catch((e) => log("insurance sell refused", e.message));
+        await this.place(pair, "sell", qty, "fills-insurance")
+          .catch((e) => log("insurance sell refused", pair.symbol, e.message));
         await sleep(4000);
+        trips += 1;
       }
       const [, pos2] = await Promise.all([null, this.key ? this.api("/v1/positions") : { items: [] }]);
       positions = new Map((pos2.items || []).map((p) => [p.symbol,
